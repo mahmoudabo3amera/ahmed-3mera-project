@@ -16,7 +16,8 @@ const defaultData = {
   ],
   phones: ["0236708666", "01005221870", "01559891870", "01111121670"],
   gallery: [],
-  bullionImages: {}
+  bullionImages: {},
+  coinImages: {}
 };
 
 function readData() {
@@ -25,10 +26,11 @@ function readData() {
     return {
       ...defaultData,
       ...stored,
-      bullionImages: { ...defaultData.bullionImages, ...(stored.bullionImages || {}) }
+      bullionImages: { ...defaultData.bullionImages, ...(stored.bullionImages || {}) },
+      coinImages: { ...defaultData.coinImages, ...(stored.coinImages || {}) }
     };
   } catch {
-    return { ...defaultData, bullionImages: {} };
+    return { ...defaultData, bullionImages: {}, coinImages: {} };
   }
 }
 
@@ -46,6 +48,14 @@ const data = readData();
 
 for (const image of document.querySelectorAll("[data-bullion-image]")) {
   const src = data.bullionImages[image.dataset.bullionImage];
+  if (src) {
+    image.src = src;
+    image.hidden = false;
+  }
+}
+
+for (const image of document.querySelectorAll("[data-coin-image]")) {
+  const src = data.coinImages[image.dataset.coinImage];
   if (src) {
     image.src = src;
     image.hidden = false;
@@ -113,7 +123,7 @@ const imageViewer = document.querySelector("#image-viewer");
 const imageViewerImage = document.querySelector("#image-viewer-image");
 if (imageViewer && imageViewerImage) {
   document.addEventListener("click", (event) => {
-    const image = event.target.closest("[data-bullion-image]");
+    const image = event.target.closest("[data-bullion-image], [data-coin-image]");
     if (!image || image.hidden || !image.src) return;
 
     const productName = image.closest(".product-name");

@@ -16,6 +16,11 @@ const BULLION_WEIGHTS = [
   { key: "100g", name: "سبيكة 100 جرام" },
   { key: "1kg", name: "سبيكة 1 كيلو" }
 ];
+const GOLD_COINS = [
+  { key: "full", name: "جنيه ذهب (8 جرام)" },
+  { key: "half", name: "نصف جنيه ذهب (4 جرام)" },
+  { key: "quarter", name: "ربع جنيه ذهب (2 جرام)" }
+];
 
 
 const defaultData = {
@@ -34,7 +39,8 @@ const defaultData = {
   ],
   phones: ["0236708666", "01005221870", "01559891870", "01111121670"],
   gallery: [],
-  bullionImages: {}
+  bullionImages: {},
+  coinImages: {}
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -46,10 +52,11 @@ function readData() {
     return {
       ...defaultData,
       ...stored,
-      bullionImages: { ...defaultData.bullionImages, ...(stored.bullionImages || {}) }
+      bullionImages: { ...defaultData.bullionImages, ...(stored.bullionImages || {}) },
+      coinImages: { ...defaultData.coinImages, ...(stored.coinImages || {}) }
     };
   } catch {
-    return { ...defaultData, bullionImages: {} };
+    return { ...defaultData, bullionImages: {}, coinImages: {} };
   }
 }
 
@@ -98,6 +105,7 @@ function fillControls() {
   $("#phones-input").value = data.phones.join("\n");
   renderPhotoList();
   renderBullionImageList();
+  renderCoinImageList();
 }
 
 function escapeHtml(value) {
@@ -116,8 +124,17 @@ function renderPhotoList() {
 }
 
 function renderBullionImageList() {
-  $("#bullion-image-list").innerHTML = BULLION_WEIGHTS.map(({ key, name }) => {
-    const image = data.bullionImages[key];
+  renderProductImageList("#bullion-image-list", BULLION_WEIGHTS, "bullionImages", "bullionFile", "removeBullionImage");
+}
+
+function renderCoinImageList() {
+  renderProductImageList("#coin-image-list", GOLD_COINS, "coinImages", "coinFile", "removeCoinImage");
+}
+
+function renderProductImageList(selector, products, collection, fileAttribute, removeAttribute) {
+  const toDataAttribute = (name) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  $(selector).innerHTML = products.map(({ key, name }) => {
+    const image = data[collection][key];
     return `
       <div class="bullion-image-item">
           ${image ? `<img src="${image}" alt="">` : '<div class="bullion-image-placeholder">لا توجد صورة</div>'}
@@ -126,9 +143,9 @@ function renderBullionImageList() {
           <span>${image ? "تم رفع صورة لهذا الوزن" : "لم تُرفع صورة بعد"}</span>
           <div class="bullion-image-actions">
             <label>اختيار صورة
-              <input type="file" accept="image/*" data-bullion-file="${key}">
+              <input type="file" accept="image/*" data-${toDataAttribute(fileAttribute)}="${key}">
             </label>
-            ${image ? `<button type="button" data-remove-bullion-image="${key}">حذف الصورة</button>` : ""}
+            ${image ? `<button type="button" data-${toDataAttribute(removeAttribute)}="${key}">حذف الصورة</button>` : ""}
           </div>
         </div>
       </div>
@@ -136,9 +153,9 @@ function renderBullionImageList() {
   }).join("");
 }
 
-function addBullionImage(input) {
+function addProductImage(input, collection, fileAttribute) {
   const file = input.files[0];
-  const key = input.dataset.bullionFile;
+  const key = input.dataset[fileAttribute];
   if (!file) return;
   if (!file.type.startsWith("image/")) {
     alert("يجب اختيار ملف صورة.");
@@ -152,16 +169,17 @@ function addBullionImage(input) {
     input.value = "";
   });
   reader.addEventListener("load", () => {
-    const previousImage = data.bullionImages[key];
-    data.bullionImages[key] = String(reader.result);
+    const previousImage = data[collection][key];
+    data[collection][key] = String(reader.result);
     try {
       saveData();
     } catch {
-      if (previousImage) data.bullionImages[key] = previousImage;
-      else delete data.bullionImages[key];
+      if (previousImage) data[collection][key] = previousImage;
+      else delete data[collection][key];
       alert("الصورة كبيرة جدًا للتخزين المحلي. استخدم صورة أصغر.");
     }
-    renderBullionImageList();
+    if (collection === "bullionImages") renderBullionImageList();
+    else renderCoinImageList();
   });
   reader.readAsDataURL(file);
 }
@@ -234,23 +252,37 @@ $("#save-phones").addEventListener("click", () => {
 
 $("#bullion-image-list").addEventListener("change", (event) => {
   const input = event.target.closest("[data-bullion-file]");
-  if (input) addBullionImage(input);
+  if (input) addProductImage(input, "bullionImages", "bullionFile");
 });
+
+$("#coin-image-list").addEventListener("change", (event) => {
+  const input = event.target.closest("[data-coin-file]");
+  if (input) addProductImage(input, "coinImages", "coinFile");
+});
+
+function removeProductImage(button, collection, attribute, render) {
+  const key = button.dataset[attribute];
+  const previousImage = data[collection][key];
+  delete data[collection][key];
+  try {
+    saveData();
+  } catch {
+    data[collection][key] = previousImage;
+    alert("تعذر حفظ التعديل. مساحة التخزين ممتلئة.");
+  }
+  render();
+}
 
 $("#bullion-image-list").addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-bullion-image]");
   if (!button) return;
+  removeProductImage(button, "bullionImages", "removeBullionImage", renderBullionImageList);
+});
 
-  const key = button.dataset.removeBullionImage;
-  const previousImage = data.bullionImages[key];
-  delete data.bullionImages[key];
-  try {
-    saveData();
-  } catch {
-    data.bullionImages[key] = previousImage;
-    alert("تعذر حفظ التعديل. مساحة التخزين ممتلئة.");
-  }
-  renderBullionImageList();
+$("#coin-image-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove-coin-image]");
+  if (!button) return;
+  removeProductImage(button, "coinImages", "removeCoinImage", renderCoinImageList);
 });
 
 $("#add-photo").addEventListener("click", () => {
@@ -291,7 +323,7 @@ $("#photo-list").addEventListener("click", (event) => {
 $("#reset-site").addEventListener("click", () => {
   if (!confirm("هل تريد مسح جميع تعديلات الموقع وإرجاع الأصل؟")) return;
   localStorage.removeItem(STORAGE_KEY);
-  data = { ...defaultData, bullionImages: {} };
+  data = { ...defaultData, bullionImages: {}, coinImages: {} };
   fillControls();
   saveData();
 });
