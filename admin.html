@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة إدارة الموقع</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600&display=swap">
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <main class="login-page" id="login-page">
+    <form class="login-card" id="login-form">
+      <h1>دخول الإدارة</h1>
+      <p id="login-help">بيانات الدخول الافتراضية: <strong>admin</strong> / <strong>Admin@2026</strong></p>
+      <label for="username">اسم المستخدم</label>
+      <input id="username" name="username" autocomplete="username" required>
+      <label for="password">الباسورد</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">دخول</button>
+      <a class="back-link" href="index.html">العودة للصفحة الرئيسية</a>
+    </form>
+  </main>
+
+  <main class="admin-page" id="admin-page" hidden>
+    <header class="admin-topbar">
+      <div>
+        <h1>لوحة تحكم الموقع</h1>
+        <p>إدارة المحتوى والصور</p>
+      </div>
+      <div class="topbar-actions">
+        <a href="index.html" target="_blank" rel="noopener">عرض الموقع</a>
+        <button id="logout" type="button">تسجيل الخروج</button>
+      </div>
+    </header>
+
+    <div class="admin-layout">
+      <div class="editor">
+        <section class="card">
+          <h2>نصوص الموقع</h2>
+          <div class="fields">
+            <label>اسم الموقع<input id="field-site-title" data-edit-key="site-title"></label>
+            <label>العنوان الفرعي<input id="field-site-subtitle" data-edit-key="site-subtitle"></label>
+            <label>عنوان معرض الصور<input id="field-gallery-title" data-edit-key="gallery-title"></label>
+            <label>العنوان<textarea id="field-address" data-edit-key="address" rows="2"></textarea></label>
+            <label>مواعيد العمل<input id="field-hours" data-edit-key="hours"></label>
+            <label>تذييل الصفحة<input id="field-footer" data-edit-key="footer"></label>
+          </div>
+          <button class="primary" id="save-text" type="button">حفظ النصوص</button>
+        </section>
+
+        <section class="card">
+          <h2>خدماتنا</h2>
+          <textarea id="services-input" rows="5"></textarea>
+          <button class="primary" id="save-services" type="button">حفظ الخدمات</button>
+        </section>
+
+        <section class="card">
+          <h2>أرقام التليفون</h2>
+          <textarea id="phones-input" rows="5"></textarea>
+          <button class="primary" id="save-phones" type="button">حفظ الأرقام</button>
+        </section>
+
+        <section class="card">
+          <h2>إضافة صورة للمعرض</h2>
+          <input id="photo-file" type="file" accept="image/*">
+          <input id="photo-caption" type="text" placeholder="وصف الصورة (اختياري)">
+          <button class="primary" id="add-photo" type="button">إضافة الصورة</button>
+          <div id="photo-list" class="photo-list"></div>
+        </section>
+
+        <button class="danger" id="reset-site" type="button">مسح جميع تعديلات الموقع</button>
+      </div>
+
+      <aside class="preview">
+        <h2>معاينة الموقع</h2>
+        <iframe id="site-preview" src="index.html" title="معاينة الموقع"></iframe>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
