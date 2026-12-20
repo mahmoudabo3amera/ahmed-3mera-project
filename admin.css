@@ -8,6 +8,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',Tahoma,s
 .login-card label{font-weight:600}
 .login-card input,.editor input,.editor textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:11px 12px;font:16px 'Cairo',Tahoma,sans-serif;background:#fff}
 .login-card button,.primary,.topbar-actions button,.topbar-actions a{border:0;border-radius:7px;padding:11px 16px;background:var(--gold);color:#321018;font:600 15px 'Cairo',Tahoma,sans-serif;text-decoration:none;cursor:pointer}
+.login-card .reset-login{border:1px solid var(--line);background:#fff;color:var(--ink)}
+.login-card button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .back-link{margin-top:8px;text-align:center;color:var(--ink)}
 .admin-topbar{height:82px;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;background:#321018;color:#fff}
 .admin-topbar h1,.admin-topbar p{margin:0}
@@ -31,4 +33,16 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',Tahoma,s
 .photo-item{position:relative}
 .photo-item img{width:100%;height:100px;object-fit:cover;border-radius:7px}
 .photo-item button{position:absolute;top:5px;left:5px;width:28px;height:28px;border:0;border-radius:50%;background:#a52c40;color:#fff;cursor:pointer}
+.help-text{margin:0;color:#75656a;font-size:14px}
+.bullion-image-list{display:grid;gap:10px}
+.bullion-image-item{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.bullion-image-item>img,.bullion-image-placeholder{width:72px;height:58px;object-fit:contain;flex:none}
+.bullion-image-placeholder{display:grid;place-items:center;border-radius:6px;background:var(--bg);color:#75656a;font-size:11px;text-align:center}
+.bullion-image-info{display:grid;gap:4px;flex:1}
+.bullion-image-info span{color:#75656a;font-size:13px}
+.bullion-image-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bullion-image-actions input[type=file]{display:none}
+.bullion-image-actions label,.bullion-image-actions button{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:#fff;color:var(--ink);font:14px 'Cairo',Tahoma,sans-serif;cursor:pointer}
+.bullion-image-actions button{color:var(--danger)}
 @media(max-width:900px){.admin-layout{grid-template-columns:1fr}.preview{position:static;height:520px}.fields{grid-template-columns:1fr}.fields label{grid-column:auto!important}}
+@media(max-width:520px){.bullion-image-item{align-items:flex-start}.bullion-image-item>img,.bullion-image-placeholder{width:56px}.bullion-image-actions{align-items:flex-start;flex-direction:column}}

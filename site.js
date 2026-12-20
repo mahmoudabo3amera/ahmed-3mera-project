@@ -15,14 +15,20 @@ const defaultData = {
     "نبيع بأقل الأسعار إن شاء الله."
   ],
   phones: ["0236708666", "01005221870", "01559891870", "01111121670"],
-  gallery: []
+  gallery: [],
+  bullionImages: {}
 };
 
 function readData() {
   try {
-    return { ...defaultData, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return {
+      ...defaultData,
+      ...stored,
+      bullionImages: { ...defaultData.bullionImages, ...(stored.bullionImages || {}) }
+    };
   } catch {
-    return { ...defaultData };
+    return { ...defaultData, bullionImages: {} };
   }
 }
 
@@ -37,6 +43,14 @@ function escapeAttr(value) {
 }
 
 const data = readData();
+
+for (const image of document.querySelectorAll("[data-bullion-image]")) {
+  const src = data.bullionImages[image.dataset.bullionImage];
+  if (src) {
+    image.src = src;
+    image.hidden = false;
+  }
+}
 
 for (const [key, value] of Object.entries(data.editables || {})) {
   const element = document.querySelector(`[data-editable="${key}"]`);
@@ -62,11 +76,59 @@ if (gallery) {
   if (!data.gallery.length) {
     gallery.innerHTML = '<p class="gallery-empty">لا توجد صور مضافة حاليًا.</p>';
   } else {
-    gallery.innerHTML = data.gallery.map((item) => `
+    const items = data.gallery.map((item) => `
       <figure class="gallery-item">
-        <img src="${item.src}" alt="${escapeAttr(item.caption || "صورة من المعرض")}">
+        <img src="${escapeAttr(item.src)}" alt="${escapeAttr(item.caption || "صورة من المعرض")}" loading="lazy">
         ${item.caption ? `<figcaption>${escapeHtml(item.caption)}</figcaption>` : ""}
       </figure>
     `).join("");
+    gallery.innerHTML = `
+      <div class="gallery-track">
+        <div class="gallery-group">${items}</div>
+      </div>
+    `;
+
+    const track = gallery.querySelector(".gallery-track");
+    const originalGroup = track.querySelector(".gallery-group");
+    const fillGalleryLoop = () => {
+      track.querySelectorAll('.gallery-group[aria-hidden="true"]').forEach((group) => group.remove());
+      const groupWidth = originalGroup.getBoundingClientRect().width;
+      if (!groupWidth) return;
+
+      const groupCount = Math.max(2, Math.ceil(gallery.clientWidth / groupWidth) + 1);
+      for (let index = 1; index < groupCount; index += 1) {
+        const clone = originalGroup.cloneNode(true);
+        clone.setAttribute("aria-hidden", "true");
+        track.appendChild(clone);
+      }
+      track.style.setProperty("--gallery-distance", `${-groupWidth}px`);
+    };
+
+    fillGalleryLoop();
+    window.addEventListener("resize", fillGalleryLoop);
   }
+}
+
+const imageViewer = document.querySelector("#image-viewer");
+const imageViewerImage = document.querySelector("#image-viewer-image");
+if (imageViewer && imageViewerImage) {
+  document.addEventListener("click", (event) => {
+    const image = event.target.closest("[data-bullion-image]");
+    if (!image || image.hidden || !image.src) return;
+
+    const productName = image.closest(".product-name");
+    imageViewerImage.src = image.src;
+    imageViewerImage.alt = productName ? productName.textContent.trim() : "صورة السبيكة";
+    imageViewer.showModal();
+  });
+
+  imageViewer.querySelector(".image-viewer-close").addEventListener("click", () => {
+    imageViewer.close();
+  });
+  imageViewer.addEventListener("click", (event) => {
+    if (event.target === imageViewer) imageViewer.close();
+  });
+  imageViewer.addEventListener("close", () => {
+    imageViewerImage.removeAttribute("src");
+  });
 }
