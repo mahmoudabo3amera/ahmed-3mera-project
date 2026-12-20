@@ -6,6 +6,7 @@ const CREDENTIALS_VERSION = "2";
 const DEFAULT_USERNAME = "admin";
 const DEFAULT_PASSWORD = "Admin@2026";
 
+
 const defaultData = {
   editables: {
     "site-title": "أحمد أبو عميرة",
