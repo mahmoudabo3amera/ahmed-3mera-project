@@ -164,24 +164,63 @@ function renderProductImageList(selector, products, collection, fileAttribute, r
   }).join("");
 }
 
-function addProductImage(input, collection, fileAttribute) {
+async function prepareMobileImage(file, maxDimension = 1600, quality = 0.82) {
+  if (!file || !file.type.startsWith("image/")) {
+    throw new Error("يجب اختيار ملف صورة.");
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("تعذرت قراءة الصورة على هذا الهاتف. حاول اختيار صورة أخرى."));
+      img.src = objectUrl;
+    });
+
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    if (!width || !height) throw new Error("تعذر تحديد حجم الصورة.");
+
+    const scale = Math.min(1, maxDimension / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("هذا المتصفح لا يدعم معالجة الصور.");
+
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error("تعذر ضغط الصورة."));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("تعذرت قراءة الصورة المضغوطة."));
+        reader.readAsDataURL(blob);
+      }, "image/jpeg", quality);
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function addProductImage(input, collection, fileAttribute) {
   const file = input.files[0];
   const key = input.dataset[fileAttribute];
   if (!file) return;
-  if (!file.type.startsWith("image/")) {
-    alert("يجب اختيار ملف صورة.");
-    input.value = "";
-    return;
-  }
+  input.disabled = true;
+  $("#sync-status").textContent = "جارٍ تجهيز الصورة...";
 
-  const reader = new FileReader();
-  reader.addEventListener("error", () => {
-    alert("تعذرت قراءة الصورة. حاول اختيار صورة أخرى.");
-    input.value = "";
-  });
-  reader.addEventListener("load", async () => {
+  try {
+    const imageData = await prepareMobileImage(file);
     const previousImage = data[collection][key];
-    data[collection][key] = String(reader.result);
+    data[collection][key] = imageData;
     try {
       await saveData();
     } catch (error) {
@@ -189,10 +228,14 @@ function addProductImage(input, collection, fileAttribute) {
       else delete data[collection][key];
       alert(error.message);
     }
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    input.value = "";
+    input.disabled = false;
     if (collection === "bullionImages") renderBullionImageList();
     else renderCoinImageList();
-  });
-  reader.readAsDataURL(file);
+  }
 }
 
 $("#login-form").addEventListener("submit", async (event) => {
@@ -291,20 +334,20 @@ $("#coin-image-list").addEventListener("click", (event) => {
   removeProductImage(button, "coinImages", "removeCoinImage", renderCoinImageList);
 });
 
-$("#add-photo").addEventListener("click", () => {
+$("#add-photo").addEventListener("click", async () => {
   const input = $("#photo-file");
   const file = input.files[0];
   if (!file) {
     alert("اختر صورة أولًا.");
     return;
   }
-  if (!file.type.startsWith("image/")) {
-    alert("يجب اختيار ملف صورة.");
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = async () => {
-    data.gallery.push({ src: String(reader.result), caption: $("#photo-caption").value.trim() });
+  const button = $("#add-photo");
+  button.disabled = true;
+  $("#sync-status").textContent = "جارٍ تجهيز الصورة وإضافتها...";
+
+  try {
+    const imageData = await prepareMobileImage(file);
+    data.gallery.push({ src: imageData, caption: $("#photo-caption").value.trim() });
     try {
       await saveData();
       renderPhotoList();
@@ -314,8 +357,11 @@ $("#add-photo").addEventListener("click", () => {
       data.gallery.pop();
       alert(error.message);
     }
-  };
-  reader.readAsDataURL(file);
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 $("#photo-list").addEventListener("click", async (event) => {

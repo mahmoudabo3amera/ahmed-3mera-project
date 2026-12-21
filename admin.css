@@ -44,6 +44,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',Tahoma,s
 .bullion-image-actions input[type=file]{display:none}
 .bullion-image-actions label,.bullion-image-actions button{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:#fff;color:var(--ink);font:14px 'Cairo',Tahoma,sans-serif;cursor:pointer}
 .bullion-image-actions button{color:var(--danger)}
+.login-card input,.login-card button,.editor input,.editor textarea,.editor button,.bullion-image-actions label{touch-action:manipulation}
+#photo-file{min-height:44px}
+#add-photo:disabled,.bullion-image-actions label:has(input:disabled){opacity:.65;cursor:wait}
 @media(max-width:900px){.admin-layout{grid-template-columns:1fr}.preview{position:static;height:520px}.fields{grid-template-columns:1fr}.fields label{grid-column:auto!important}}
 @media(max-width:520px){.admin-topbar{align-items:flex-start;gap:12px;flex-direction:column}.topbar-actions{width:100%;flex-wrap:wrap}}
 @media(max-width:520px){.bullion-image-item{align-items:flex-start}.bullion-image-item>img,.bullion-image-placeholder{width:56px}.bullion-image-actions{align-items:flex-start;flex-direction:column}}
