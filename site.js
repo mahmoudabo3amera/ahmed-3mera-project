@@ -111,6 +111,9 @@ function applyData(data) {
       const originalGroup = track.querySelector(".gallery-group");
       const fillGalleryLoop = () => {
         track.querySelectorAll('.gallery-group[aria-hidden="true"]').forEach((group) => group.remove());
+        track.style.removeProperty("--gallery-distance");
+        if (window.matchMedia("(max-width: 600px)").matches) return;
+
         const groupWidth = originalGroup.getBoundingClientRect().width;
         if (!groupWidth) return;
 
