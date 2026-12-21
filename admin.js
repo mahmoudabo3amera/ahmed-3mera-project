@@ -1,6 +1,4 @@
 const STORAGE_KEY = "amira-gold-admin-data";
-const SESSION_KEY = "amira-gold-admin-session";
-const API_TOKEN_KEY = "amira-gold-admin-api-token";
 const BULLION_WEIGHTS = [
   { key: "1g", name: "سبيكة 1 جرام" },
   { key: "2.5g", name: "سبيكة 2.5 جرام" },
@@ -73,10 +71,7 @@ async function saveData() {
   try {
     const response = await fetch("/api/site-data", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${sessionStorage.getItem(API_TOKEN_KEY) || ""}`
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
     });
     if (!response.ok) {
@@ -102,8 +97,6 @@ async function showAdmin() {
   const remoteData = await response.json();
   if (remoteData) data = mergeData(remoteData);
   else await saveData();
-  $("#login-page").hidden = true;
-  $("#admin-page").hidden = false;
   $("#sync-status").textContent = "متصل بالسيرفر؛ التعديلات بتظهر لكل الزوار.";
   fillControls();
 }
@@ -194,38 +187,6 @@ function addProductImage(input, collection, fileAttribute) {
   });
   reader.readAsDataURL(file);
 }
-
-$("#login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const username = $("#username").value.trim();
-  const password = $("#password").value;
-  if (!username || !password) return;
-
-  try {
-    const response = await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "تعذر تسجيل الدخول.");
-
-    sessionStorage.setItem(API_TOKEN_KEY, result.token);
-    sessionStorage.setItem(SESSION_KEY, "authenticated");
-    await showAdmin();
-  } catch (error) {
-    console.error("تعذر إكمال تسجيل الدخول.", error);
-    sessionStorage.removeItem(API_TOKEN_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-    $("#login-help").textContent = error.message || "تعذر الاتصال بالسيرفر. حاول مرة أخرى.";
-  }
-});
-
-$("#logout").addEventListener("click", () => {
-  sessionStorage.removeItem(SESSION_KEY);
-  sessionStorage.removeItem(API_TOKEN_KEY);
-  location.reload();
-});
 
 $("#save-text").addEventListener("click", async () => {
   $$("[data-edit-key]").forEach((input) => {
@@ -346,11 +307,7 @@ $("#reset-site").addEventListener("click", async () => {
   }
 });
 
-if (sessionStorage.getItem(SESSION_KEY) === "authenticated") {
-  showAdmin().catch((error) => {
-    console.error("تعذر تحميل بيانات الموقع.", error);
-    sessionStorage.removeItem(SESSION_KEY);
-    sessionStorage.removeItem(API_TOKEN_KEY);
-    $("#login-help").textContent = error.message;
-  });
-}
+showAdmin().catch((error) => {
+  console.error("تعذر تحميل بيانات الموقع.", error);
+  $("#sync-status").textContent = error.message || "تعذر الاتصال بالسيرفر.";
+});

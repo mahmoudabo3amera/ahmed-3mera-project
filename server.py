@@ -1,6 +1,5 @@
 import json
 import os
-import secrets
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,12 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DATA_FILE = Path(os.environ.get("DATA_FILE", str(ROOT / "site-data.json")))
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin")
 MAX_REQUEST_SIZE = 25 * 1024 * 1024
 INVALID_REQUEST = object()
 data_lock = threading.Lock()
-admin_tokens = set()
 
 
 class StaticSiteHandler(SimpleHTTPRequestHandler):
@@ -58,30 +54,7 @@ class StaticSiteHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
-        if self.path == "/api/login":
-            credentials = self._read_json(16 * 1024)
-            if credentials is INVALID_REQUEST:
-                return
-            if (not isinstance(credentials, dict) or
-                    credentials.get("username") != ADMIN_USERNAME or
-                    credentials.get("password") != ADMIN_PASSWORD):
-                self._send_json(401, {"error": "اسم المستخدم أو الباسورد غير صحيح."})
-                return
-            token = secrets.token_urlsafe(32)
-            with data_lock:
-                admin_tokens.add(token)
-            self._send_json(200, {"token": token})
-            return
-
         if self.path == "/api/site-data":
-            authorization = self.headers.get("Authorization", "")
-            token = authorization[7:].strip() if authorization.startswith("Bearer ") else ""
-            with data_lock:
-                authenticated = token in admin_tokens
-            if not authenticated:
-                self._send_json(401, {"error": "يلزم تسجيل دخول الإدارة لحفظ التعديلات."})
-                return
-
             value = self._read_json()
             if value is INVALID_REQUEST:
                 return
