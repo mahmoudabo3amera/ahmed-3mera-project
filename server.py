@@ -8,8 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DATA_FILE = Path(os.environ.get("DATA_FILE", str(ROOT / "site-data.json")))
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin")
+ADMIN_USERNAME = "admin"
+ADMIN_PASSWORD = "admin"
 MAX_REQUEST_SIZE = 25 * 1024 * 1024
 INVALID_REQUEST = object()
 data_lock = threading.Lock()
