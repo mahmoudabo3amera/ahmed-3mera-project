@@ -1,10 +1,6 @@
 const STORAGE_KEY = "amira-gold-admin-data";
-const ACCOUNT_KEY = "amira-gold-admin-account";
 const SESSION_KEY = "amira-gold-admin-session";
-const CREDENTIALS_VERSION_KEY = "amira-gold-admin-credentials-version";
-const CREDENTIALS_VERSION = "4";
-const DEFAULT_USERNAME = "admin";
-const DEFAULT_PASSWORD = "admin";
+const API_TOKEN_KEY = "amira-gold-admin-api-token";
 const BULLION_WEIGHTS = [
   { key: "1g", name: "سبيكة 1 جرام" },
   { key: "2.5g", name: "سبيكة 2.5 جرام" },
@@ -62,38 +58,53 @@ function readData() {
 
 let data = readData();
 
-async function hashText(text) {
-  if (window.crypto && crypto.subtle) {
-    const bytes = new TextEncoder().encode(text);
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+function mergeData(value) {
+  return {
+    ...defaultData,
+    ...value,
+    editables: { ...defaultData.editables, ...(value.editables || {}) },
+    bullionImages: { ...defaultData.bullionImages, ...(value.bullionImages || {}) },
+    coinImages: { ...defaultData.coinImages, ...(value.coinImages || {}) }
+  };
+}
+
+async function saveData() {
+  $("#sync-status").textContent = "جارٍ حفظ التعديلات...";
+  try {
+    const response = await fetch("/api/site-data", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${sessionStorage.getItem(API_TOKEN_KEY) || ""}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(result.error || "تعذر حفظ التعديلات على السيرفر.");
+    }
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      console.warn("تعذر حذف النسخة المحلية القديمة.", error);
+    }
+    $("#site-preview").src = $("#site-preview").src;
+    $("#sync-status").textContent = "تم حفظ التعديلات ومزامنتها.";
+  } catch (error) {
+    $("#sync-status").textContent = "تعذر الحفظ؛ راجع اتصال السيرفر وحاول مرة أخرى.";
+    throw error;
   }
-  let hash = 0;
-  for (const char of text) hash = ((hash << 5) - hash + char.charCodeAt(0)) | 0;
-  return `fallback-${Math.abs(hash)}`;
 }
 
-async function ensureDefaultAccount() {
-  if (localStorage.getItem(CREDENTIALS_VERSION_KEY) === CREDENTIALS_VERSION &&
-      localStorage.getItem(ACCOUNT_KEY)) return;
-
-  const passwordHash = await hashText(`${DEFAULT_USERNAME}\n${DEFAULT_PASSWORD}`);
-  localStorage.setItem(ACCOUNT_KEY, JSON.stringify({
-    username: DEFAULT_USERNAME,
-    passwordHash
-  }));
-  localStorage.setItem(CREDENTIALS_VERSION_KEY, CREDENTIALS_VERSION);
-  sessionStorage.removeItem(SESSION_KEY);
-}
-
-function saveData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  $("#site-preview").src = $("#site-preview").src;
-}
-
-function showAdmin() {
+async function showAdmin() {
+  const response = await fetch("/api/site-data", { cache: "no-store" });
+  if (!response.ok) throw new Error("تعذر تحميل بيانات الموقع من السيرفر.");
+  const remoteData = await response.json();
+  if (remoteData) data = mergeData(remoteData);
+  else await saveData();
   $("#login-page").hidden = true;
   $("#admin-page").hidden = false;
+  $("#sync-status").textContent = "متصل بالسيرفر؛ التعديلات بتظهر لكل الزوار.";
   fillControls();
 }
 
@@ -168,15 +179,15 @@ function addProductImage(input, collection, fileAttribute) {
     alert("تعذرت قراءة الصورة. حاول اختيار صورة أخرى.");
     input.value = "";
   });
-  reader.addEventListener("load", () => {
+  reader.addEventListener("load", async () => {
     const previousImage = data[collection][key];
     data[collection][key] = String(reader.result);
     try {
-      saveData();
-    } catch {
+      await saveData();
+    } catch (error) {
       if (previousImage) data[collection][key] = previousImage;
       else delete data[collection][key];
-      alert("الصورة كبيرة جدًا للتخزين المحلي. استخدم صورة أصغر.");
+      alert(error.message);
     }
     if (collection === "bullionImages") renderBullionImageList();
     else renderCoinImageList();
@@ -191,63 +202,58 @@ $("#login-form").addEventListener("submit", async (event) => {
   if (!username || !password) return;
 
   try {
-    if (username === DEFAULT_USERNAME && password === DEFAULT_PASSWORD) {
-      sessionStorage.setItem(SESSION_KEY, "authenticated");
-      showAdmin();
-      return;
-    }
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "تعذر تسجيل الدخول.");
 
-    await ensureDefaultAccount();
-    const account = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
-    const passwordHash = await hashText(`${username}\n${password}`);
-
-    if (account && account.username === username && account.passwordHash === passwordHash) {
-      sessionStorage.setItem(SESSION_KEY, "authenticated");
-      showAdmin();
-    } else {
-      $("#login-help").textContent = "اسم المستخدم أو الباسورد غير صحيح.";
-    }
+    sessionStorage.setItem(API_TOKEN_KEY, result.token);
+    sessionStorage.setItem(SESSION_KEY, "authenticated");
+    await showAdmin();
   } catch (error) {
     console.error("تعذر إكمال تسجيل الدخول.", error);
-    $("#login-help").textContent = "تعذر تسجيل الدخول بسبب منع التخزين في المتصفح. فعّل التخزين للموقع ثم أعد المحاولة.";
-  }
-});
-
-$("#reset-login").addEventListener("click", async () => {
-  try {
-    localStorage.removeItem(ACCOUNT_KEY);
-    localStorage.removeItem(CREDENTIALS_VERSION_KEY);
+    sessionStorage.removeItem(API_TOKEN_KEY);
     sessionStorage.removeItem(SESSION_KEY);
-    await ensureDefaultAccount();
-    $("#username").value = DEFAULT_USERNAME;
-    $("#password").value = DEFAULT_PASSWORD;
-    $("#login-help").textContent = "تمت استعادة الدخول الافتراضي. اضغط دخول.";
-  } catch (error) {
-    console.error("تعذرت استعادة بيانات الدخول.", error);
-    $("#login-help").textContent = "تعذرت الاستعادة. اسمح للمتصفح بالتخزين المحلي ثم أعد المحاولة.";
+    $("#login-help").textContent = error.message || "تعذر الاتصال بالسيرفر. حاول مرة أخرى.";
   }
 });
 
 $("#logout").addEventListener("click", () => {
   sessionStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(API_TOKEN_KEY);
   location.reload();
 });
 
-$("#save-text").addEventListener("click", () => {
+$("#save-text").addEventListener("click", async () => {
   $$("[data-edit-key]").forEach((input) => {
     data.editables[input.dataset.editKey] = input.value.trim();
   });
-  saveData();
+  try {
+    await saveData();
+  } catch (error) {
+    alert(error.message);
+  }
 });
 
-$("#save-services").addEventListener("click", () => {
+$("#save-services").addEventListener("click", async () => {
   data.services = $("#services-input").value.split("\n").map((item) => item.trim()).filter(Boolean);
-  saveData();
+  try {
+    await saveData();
+  } catch (error) {
+    alert(error.message);
+  }
 });
 
-$("#save-phones").addEventListener("click", () => {
+$("#save-phones").addEventListener("click", async () => {
   data.phones = $("#phones-input").value.split("\n").map((item) => item.replace(/[^\d+]/g, "").trim()).filter(Boolean);
-  saveData();
+  try {
+    await saveData();
+  } catch (error) {
+    alert(error.message);
+  }
 });
 
 $("#bullion-image-list").addEventListener("change", (event) => {
@@ -260,15 +266,15 @@ $("#coin-image-list").addEventListener("change", (event) => {
   if (input) addProductImage(input, "coinImages", "coinFile");
 });
 
-function removeProductImage(button, collection, attribute, render) {
+async function removeProductImage(button, collection, attribute, render) {
   const key = button.dataset[attribute];
   const previousImage = data[collection][key];
   delete data[collection][key];
   try {
-    saveData();
-  } catch {
+    await saveData();
+  } catch (error) {
     data[collection][key] = previousImage;
-    alert("تعذر حفظ التعديل. مساحة التخزين ممتلئة.");
+    alert(error.message);
   }
   render();
 }
@@ -297,37 +303,54 @@ $("#add-photo").addEventListener("click", () => {
     return;
   }
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     data.gallery.push({ src: String(reader.result), caption: $("#photo-caption").value.trim() });
     try {
-      saveData();
+      await saveData();
       renderPhotoList();
       input.value = "";
       $("#photo-caption").value = "";
-    } catch {
+    } catch (error) {
       data.gallery.pop();
-      alert("الصورة كبيرة جدًا للتخزين المحلي. استخدم صورة أصغر.");
+      alert(error.message);
     }
   };
   reader.readAsDataURL(file);
 });
 
-$("#photo-list").addEventListener("click", (event) => {
+$("#photo-list").addEventListener("click", async (event) => {
   const button = event.target.closest("[data-remove-photo]");
   if (!button) return;
-  data.gallery.splice(Number(button.dataset.removePhoto), 1);
-  saveData();
+  const index = Number(button.dataset.removePhoto);
+  const [removedPhoto] = data.gallery.splice(index, 1);
+  try {
+    await saveData();
+  } catch (error) {
+    data.gallery.splice(index, 0, removedPhoto);
+    alert(error.message);
+  }
   renderPhotoList();
 });
 
-$("#reset-site").addEventListener("click", () => {
+$("#reset-site").addEventListener("click", async () => {
   if (!confirm("هل تريد مسح جميع تعديلات الموقع وإرجاع الأصل؟")) return;
-  localStorage.removeItem(STORAGE_KEY);
+  const previousData = data;
   data = { ...defaultData, bullionImages: {}, coinImages: {} };
   fillControls();
-  saveData();
+  try {
+    await saveData();
+  } catch (error) {
+    data = previousData;
+    fillControls();
+    alert(error.message);
+  }
 });
 
 if (sessionStorage.getItem(SESSION_KEY) === "authenticated") {
-  showAdmin();
+  showAdmin().catch((error) => {
+    console.error("تعذر تحميل بيانات الموقع.", error);
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(API_TOKEN_KEY);
+    $("#login-help").textContent = error.message;
+  });
 }
