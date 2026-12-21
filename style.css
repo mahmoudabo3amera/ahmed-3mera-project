@@ -105,6 +105,7 @@ footer{padding:28px 0;text-align:center;color:var(--muted);font-size:14px}
 }
 
 @media(max-width:600px){
+  .gallery-track{animation-duration:45s}
   .gallery-item{flex-basis:min(78vw,250px);height:min(78vw,250px)}
   .product-name img{width:84px;height:68px}
   .social-title{font-size:21px}
